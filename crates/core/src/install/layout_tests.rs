@@ -396,3 +396,50 @@ fn czkawka_installs_its_terminal_program_and_not_its_window_app() {
         );
     }
 }
+
+fn launcher_of(files: &[File]) -> (Vec<String>, PathBuf) {
+    let dir = crate::archive::tests::temp_dir("layout launcher");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir.join("home"));
+    let content = dir.join("content");
+    let files = unpack(&content, files);
+    let windowed = Receipt { gui: true, ..receipt() };
+    place(&app(&["tool"]), &host(Os::Linux), &paths, &content, &files, windowed).unwrap();
+    let text = fs::read_to_string(paths.desktop_entries.join("rustyard-tool.desktop")).unwrap();
+    (text.lines().map(str::to_string).collect(), paths.apps.join("tool"))
+}
+
+#[test]
+fn a_linux_launcher_has_the_icon_and_categories_the_app_ships() {
+    let entry = b"[Desktop Entry]\nName=Tool\nExec=tool %F\nIcon=org.a.tool\nCategories=Office;WordProcessor;\n";
+    let other = b"[Desktop Entry]\nName=Other\nExec=other\nIcon=org.a.other\nCategories=Game;\n";
+    let icon = "tool-1/share/icons/hicolor/256x256/apps/org.a.tool.png";
+    let (lines, app) = launcher_of(&[
+        ("tool-1/bin/tool", true, ELF),
+        ("tool-1/share/applications/org.a.other.desktop", false, other),
+        ("tool-1/share/applications/org.a.tool.desktop", false, entry),
+        ("tool-1/share/icons/hicolor/48x48/apps/org.a.tool.png", false, b"48"),
+        ("tool-1/share/icons/hicolor/512x512/apps/org.a.other.png", false, b"512"),
+        (icon, false, b"256"),
+    ]);
+    let icon = app.join(icon).to_string_lossy().replace('\\', "\\\\");
+    assert!(lines.contains(&format!("Icon={icon}")), "{lines:?}");
+    assert!(lines.contains(&"Categories=Office;WordProcessor;".into()), "{lines:?}");
+}
+
+#[test]
+fn a_linux_launcher_leaves_out_what_the_app_does_not_ship() {
+    let (lines, app) = launcher_of(&[("tool", true, ELF)]);
+    let exec = app.join("tool").to_string_lossy().replace('\\', "\\\\");
+    assert_eq!(
+        lines,
+        [
+            "[Desktop Entry]",
+            "Type=Application",
+            "Name=Tool",
+            &format!("Exec=\"{exec}\""),
+            "Terminal=false",
+            "Comment=Installed by Rustyard",
+        ]
+    );
+}
