@@ -636,7 +636,7 @@ pub(super) fn place(
     }
 
     if let Some(entry) = desktop_entry {
-        let text = desktop_entry::text(&app.manifest.name, &target, &main, files);
+        let text = launcher::text(&app.manifest, &target, &main, files);
         receipts::write_atomic(&entry, text.as_bytes())?;
         r.files.push(entry);
     }

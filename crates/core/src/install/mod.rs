@@ -17,10 +17,10 @@
 //!    they are inside Rustyard's own directories.
 
 mod ahead;
-mod desktop_entry;
 #[cfg(test)]
 mod finish_tests;
 mod launch;
+mod launcher;
 #[cfg(test)]
 mod layout_tests;
 mod place;
